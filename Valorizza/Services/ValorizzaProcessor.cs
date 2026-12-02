@@ -137,6 +137,7 @@ public class ValorizzaProcessor : BackgroundService
                     var s = v.ValorizzaResult.ServizioEnquiryResponse.FirstOrDefault();
                     if (s != null)
                     {
+                        n.StatoMarker = s.StatoLavorazione.Id;
                         message = s.StatoLavorazione.Descrizione.Replace("Postel", "Poste");
 
                         if (s.StatoLavorazione.Id is "R" or "L")
