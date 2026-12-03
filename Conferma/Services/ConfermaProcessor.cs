@@ -153,6 +153,8 @@ public class ConfermaProcessor : BackgroundService
             RecipientWorkflowHelper.AddProcessedWork(db, n.Id, LolWorkflowStep.Conferma, n.Message);
 
             await db.SaveChangesAsync(stoppingToken);
+            if (n.CurrentState == (int)CurrentState.ErroreConfirm)
+                await PosteErrorRecoveryRecorder.RecordAsync(db, n.Id, "LOL", "conferma", n.Message, null, stoppingToken);
         }
         catch (Exception ex)
         {

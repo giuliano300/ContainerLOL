@@ -185,6 +185,8 @@ public class ValorizzaProcessor : BackgroundService
             RecipientWorkflowHelper.AddProcessedWork(db, n.Id, LolWorkflowStep.Valorizza, message);
 
             await db.SaveChangesAsync(stoppingToken);
+            if (n.CurrentState == (int)CurrentState.ErroreValidazione)
+                await PosteErrorRecoveryRecorder.RecordAsync(db, n.Id, "LOL", "valorizza", message, null, stoppingToken);
         }
         catch (Exception ex)
         {

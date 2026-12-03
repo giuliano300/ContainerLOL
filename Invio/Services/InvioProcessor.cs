@@ -208,6 +208,8 @@ public class InvioProcessor : BackgroundService
             RecipientWorkflowHelper.AddProcessedWork(db, n.Id, LolWorkflowStep.Invio, message);
 
             await db.SaveChangesAsync(stoppingToken);
+            if (!n.Valid)
+                await PosteErrorRecoveryRecorder.RecordAsync(db, n.Id, "LOL", "invio", message, null, stoppingToken);
 
         }
         catch (Exception ex)

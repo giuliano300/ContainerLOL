@@ -74,6 +74,7 @@ public static class RecipientWorkflowHelper
 
         AddProcessedWork(db, recipient.Id, step, message);
         await db.SaveChangesAsync(cancellationToken);
+        await PosteErrorRecoveryRecorder.RecordAsync(db, recipient.Id, "LOL", step.ToString(), message, null, cancellationToken);
     }
 
     /// <summary>
