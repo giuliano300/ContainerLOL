@@ -10,6 +10,8 @@ namespace RecuperaPresaInCarico.Services;
 /// <summary>
 /// Polling post-PreConferma: per LOL lo stato 1 resta transitorio finche' Poste
 /// non conferma la presa in carico tramite RecuperaStatoIdRichiesta.
+/// La classificazione usa CEResult.Type (I/W/E), come previsto dalle specifiche Poste;
+/// StatoIdRichiesta viene conservato soltanto come descrizione operativa.
 /// </summary>
 public sealed class RecuperaPresaInCaricoWorker : BackgroundService
 {
@@ -63,25 +65,30 @@ public sealed class RecuperaPresaInCaricoWorker : BackgroundService
                     try
                     {
                         var service = LOLServiceHelper.GetNewServiceLOL(recipient.Operations.Users, _options);
-                        var status = (await service.RecuperaStatoIdRichiestaAsync(recipient.RequestId!)).StatoIdRichiesta?.Trim();
-                        if (HasTakenInCharge(status))
+                        var response = await service.RecuperaStatoIdRichiestaAsync(recipient.RequestId!);
+                        var status = response.StatoIdRichiesta?.Trim();
+                        var resultType = response.CeResult?.Type?.Trim().ToUpperInvariant();
+                        var resultDescription = response.CeResult?.Description?.Trim();
+
+                        if (resultType == "I")
                         {
                             recipient.CurrentState = (int)CurrentState.inlavorazione;
                             recipient.RequiresAcceptanceCheck = false;
                             recipient.Message = "Presa in carico Poste";
                         }
-                        else if (IsFinalError(status))
+                        else if (resultType == "E")
                         {
                             recipient.CurrentState = (int)CurrentState.ErroreConfirm;
                             recipient.RequiresAcceptanceCheck = false;
                             recipient.Valid = false;
-                            recipient.Message = status ?? "Errore finale durante la presa in carico Poste";
+                            recipient.Message = FirstNotEmpty(status, resultDescription, "Errore finale durante la presa in carico Poste");
                         }
                         else
                         {
-                            recipient.Message = string.IsNullOrWhiteSpace(status)
+                            var detail = FirstNotEmpty(status, resultDescription, null);
+                            recipient.Message = detail is null
                                 ? "In attesa presa in carico Poste"
-                                : $"In attesa presa in carico Poste: {status}";
+                                : $"In attesa presa in carico Poste: {detail}";
                         }
                     }
                     catch (Exception ex)
@@ -102,10 +109,10 @@ public sealed class RecuperaPresaInCaricoWorker : BackgroundService
         }
     }
 
-    private static bool HasTakenInCharge(string? status) => !string.IsNullOrWhiteSpace(status) &&
-        (status.Contains("presa in carico", StringComparison.OrdinalIgnoreCase) || status.Contains("postalizzato", StringComparison.OrdinalIgnoreCase));
-
-    private static bool IsFinalError(string? status) => !string.IsNullOrWhiteSpace(status) &&
-        new[] { "non convertito", "non valido", "pagine in eccesso", "non prezzato", "annullato", "timeout", "errore negli esiti" }
-            .Any(value => status.Contains(value, StringComparison.OrdinalIgnoreCase));
+    private static string? FirstNotEmpty(string? first, string? second, string? fallback)
+    {
+        if (!string.IsNullOrWhiteSpace(first)) return first;
+        if (!string.IsNullOrWhiteSpace(second)) return second;
+        return fallback;
+    }
 }
